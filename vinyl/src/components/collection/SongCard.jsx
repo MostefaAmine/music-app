@@ -2,7 +2,6 @@ import { useEffect, useRef, useState } from 'react'
 import {
   animate,
   motion,
-  useAnimationFrame,
   useMotionTemplate,
   useMotionValue,
   useReducedMotion,
@@ -13,7 +12,6 @@ import { Disc3, GripHorizontal, RotateCw } from 'lucide-react'
 import MusicPlayer from '../player/MusicPlayer'
 
 const TILT_SPRING = { stiffness: 180, damping: 24, mass: 0.7 }
-const ROTATION_DEGREES_PER_SEC = 360 / 18 // 18 seconds per full 360° rotation
 const MAX_OFFSET_X = 120
 const MAX_OFFSET_Y = 70
 
@@ -28,7 +26,6 @@ function isInteractiveTarget(target) {
 
 export default function SongCard({
   song,
-  index = 0,
   isPlaying = false,
   currentTime = 0,
   duration = 0,
@@ -45,7 +42,6 @@ export default function SongCard({
   onToggleMute,
 }) {
   const cardRef = useRef(null)
-  const resumeTimerRef = useRef(null)
   const dragStateRef = useRef({
     mode: null, // 'rotate' | 'move' | null
     startX: 0,
@@ -59,7 +55,6 @@ export default function SongCard({
   const [isHovered, setIsHovered] = useState(false)
   const [isDragging, setIsDragging] = useState(false)
   const [isMoving, setIsMoving] = useState(false)
-  const [autoPaused, setAutoPaused] = useState(false)
   const [isTouchDevice, setIsTouchDevice] = useState(false)
 
   useEffect(() => {
@@ -68,14 +63,6 @@ export default function SongCard({
     updatePointer()
     media.addEventListener('change', updatePointer)
     return () => media.removeEventListener('change', updatePointer)
-  }, [])
-
-  useEffect(() => {
-    return () => {
-      if (resumeTimerRef.current) {
-        clearTimeout(resumeTimerRef.current)
-      }
-    }
   }, [])
 
   // Repositionable offset (kept when user releases)
@@ -101,7 +88,7 @@ export default function SongCard({
 
   const sheenBackground = useMotionTemplate`radial-gradient(440px circle at ${sheenX}% ${sheenY}%, rgba(255, 255, 255, 0.08), transparent 70%)`
 
-  // Manual + Automatic 3D rotation
+  // Manual 3D rotation (cards stay still by default until dragged or flipped)
   const cardRotateY = useMotionValue(0)
   const dragRotateX = useMotionValue(0)
   const smoothDragRotateX = useSpring(dragRotateX, {
@@ -109,28 +96,8 @@ export default function SongCard({
     damping: 26,
   })
 
-  const isInteracting = isDragging || autoPaused || isHovered
-
-  useAnimationFrame((_, delta) => {
-    if (shouldReduceMotion || isInteracting) return
-    const nextAngle =
-      (cardRotateY.get() + (delta / 1000) * ROTATION_DEGREES_PER_SEC) % 360
-    cardRotateY.set(nextAngle)
-  })
-
-  const scheduleAutoResume = () => {
-    if (resumeTimerRef.current) {
-      clearTimeout(resumeTimerRef.current)
-    }
-    setAutoPaused(true)
-    resumeTimerRef.current = setTimeout(() => {
-      setAutoPaused(false)
-    }, 1600)
-  }
-
   const handleManualFlip = (event) => {
     event.stopPropagation()
-    scheduleAutoResume()
     const current = cardRotateY.get()
     const target = Math.round(current / 180) * 180 + 180
     animate(cardRotateY, target, {
@@ -142,7 +109,6 @@ export default function SongCard({
   // Pointer handlers for Drag-to-Rotate & Grab-to-Move
   const beginDrag = (event, mode) => {
     if (event.button !== 0 && event.pointerType === 'mouse') return
-    if (resumeTimerRef.current) clearTimeout(resumeTimerRef.current)
 
     dragStateRef.current = {
       mode,
@@ -155,7 +121,6 @@ export default function SongCard({
 
     setIsDragging(true)
     setIsMoving(mode === 'move')
-    setAutoPaused(true)
     event.currentTarget.setPointerCapture(event.pointerId)
   }
 
@@ -214,8 +179,6 @@ export default function SongCard({
     if (event.currentTarget.hasPointerCapture?.(event.pointerId)) {
       event.currentTarget.releasePointerCapture(event.pointerId)
     }
-
-    scheduleAutoResume()
   }
 
   const handleMouseMove = (event) => {
@@ -394,27 +357,8 @@ export default function SongCard({
 
       {/* Layer 1: Perspective container */}
       <div style={{ perspective: 1500 }} className="w-full">
-        {/* Layer 2: Floating vertical motion */}
-        <motion.div
-          animate={
-            shouldReduceMotion || isDragging
-              ? undefined
-              : {
-                  y: [-7, 7, -7],
-                }
-          }
-          transition={
-            shouldReduceMotion || isDragging
-              ? undefined
-              : {
-                  duration: 6.5 + (index % 2) * 0.8,
-                  repeat: Infinity,
-                  ease: 'easeInOut',
-                  delay: index * 0.6,
-                }
-          }
-        >
-          {/* Layer 3: Hover tilt + Pointer drag handlers */}
+        <div>
+          {/* Layer 2: Hover tilt + Pointer drag handlers */}
           <motion.div
             ref={cardRef}
             onPointerDown={handleCardPointerDown}
@@ -464,7 +408,7 @@ export default function SongCard({
               {renderFace('back')}
             </motion.div>
           </motion.div>
-        </motion.div>
+        </div>
       </div>
     </motion.article>
   )

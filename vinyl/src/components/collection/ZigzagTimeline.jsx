@@ -46,9 +46,16 @@ function TimelineSlot({
           : 'lg:grid-cols-[0.95fr_1.05fr]'
       }`}
     >
-      {/* Spotify-inspired Dynamic Color Grading Backdrop (unique per song) */}
-      <div
+      {/* Spotify-inspired Dynamic Color Grading Backdrop (blooms on scroll) */}
+      <motion.div
         aria-hidden="true"
+        initial={shouldReduceMotion ? false : { opacity: 0, scale: 0.92 }}
+        animate={
+          isInView || shouldReduceMotion
+            ? { opacity: 1, scale: 1 }
+            : { opacity: 0, scale: 0.92 }
+        }
+        transition={{ duration: 1.1, ease: 'easeOut' }}
         className="pointer-events-none absolute -inset-x-12 -inset-y-16 -z-10 overflow-hidden sm:-inset-x-24 sm:-inset-y-24"
         style={{
           maskImage:
@@ -74,7 +81,7 @@ function TimelineSlot({
           }`}
           style={{ background: secondaryGlow }}
         />
-      </div>
+      </motion.div>
 
       {/* LARGE 3D CARD COLUMN (Left for Song 01, Right for Song 02) */}
       <div
